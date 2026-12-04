@@ -1,59 +1,234 @@
-/* Global tokens + the shared typography of story components (rendered inside A2UI hosts). */
+/*
+ * WrapAnything design tokens.
+ *
+ * Stories are bold flat posters: every theme has five tones ({bg, ink, pop}) and the
+ * deck rotates them story by story, so a Wrapped never looks like one long gradient.
+ * The landing page uses a warm paper base with the same saturated colors as bands.
+ */
 
 :root {
   --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-body: 'Figtree Variable', system-ui, sans-serif;
-  --bg: #0d0d12;
-  --fg: #f6f3ea;
-  --surface: #1b1b24;
-  --danger: #ff7a7a;
-  --accent: #ff5a36;
-  --accent-2: #ffd23f;
-  color-scheme: dark;
+
+  --paper: #fff4e4;
+  --night: #120d1d;
+  --ink: #120d1d;
+  --muted: #5a4f66;
+
+  --c-tomato: #ff4e2b;
+  --c-sun: #ffd23f;
+  --c-pink: #ff6fb5;
+  --c-violet: #6b2bff;
+  --c-mint: #2df5b0;
+  --c-sky: #3ad4ff;
+  --c-lime: #c8ff3d;
+  --c-orange: #ff9a1f;
+
+  --radius: 1.25rem;
+  --shadow-pop: 6px 6px 0 var(--night);
+  --ease-spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light;
 }
 
-[data-accent='ember'] { --accent: #ff5a36; --accent-2: #ffd23f; }
-[data-accent='lagoon'] { --accent: #00b3a4; --accent-2: #8cf5e4; }
-[data-accent='orchid'] { --accent: #b14aed; --accent-2: #ff9de6; }
-[data-accent='lime'] { --accent: #4caf27; --accent-2: #d9ff5b; }
-[data-accent='gold'] { --accent: #c9821a; --accent-2: #ffe08a; }
-[data-accent='ink'] { --accent: #3b5bfd; --accent-2: #9fd1ff; }
+/* ---------------------------------------------------------------- themes */
+/* Each theme: --t{n}-bg / --t{n}-ink / --t{n}-pop for n = 0..4. */
+
+[data-theme='sunset'] {
+  --t0-bg: #ff4e2b; --t0-ink: #1b0a2a; --t0-pop: #ffe14d;
+  --t1-bg: #2a0b3d; --t1-ink: #ffe9d6; --t1-pop: #ff6b9a;
+  --t2-bg: #ffb01f; --t2-ink: #2a0b3d; --t2-pop: #ff4e2b;
+  --t3-bg: #ff7bac; --t3-ink: #2a0b3d; --t3-pop: #fff35c;
+  --t4-bg: #7a1fff; --t4-ink: #fff4e0; --t4-pop: #ffb01f;
+}
+[data-theme='arcade'] {
+  --t0-bg: #0b0b1f; --t0-ink: #e8ff4d; --t0-pop: #ff3cac;
+  --t1-bg: #3cffb0; --t1-ink: #0b0b1f; --t1-pop: #6a00ff;
+  --t2-bg: #6a00ff; --t2-ink: #f1f0ff; --t2-pop: #3cffb0;
+  --t3-bg: #ff3cac; --t3-ink: #0b0b1f; --t3-pop: #e8ff4d;
+  --t4-bg: #e8ff4d; --t4-ink: #0b0b1f; --t4-pop: #6a00ff;
+}
+[data-theme='jungle'] {
+  --t0-bg: #0f3d2e; --t0-ink: #d6ff7a; --t0-pop: #ff8a3d;
+  --t1-bg: #d6ff7a; --t1-ink: #0f3d2e; --t1-pop: #ff4f79;
+  --t2-bg: #ff8a3d; --t2-ink: #0f2a20; --t2-pop: #fff1c1;
+  --t3-bg: #1f7a4d; --t3-ink: #fff1c1; --t3-pop: #d6ff7a;
+  --t4-bg: #fff1c1; --t4-ink: #0f3d2e; --t4-pop: #ff8a3d;
+}
+[data-theme='bubblegum'] {
+  --t0-bg: #ff8ad8; --t0-ink: #2b0a3d; --t0-pop: #fff06a;
+  --t1-bg: #8af3ff; --t1-ink: #2b0a3d; --t1-pop: #ff5fa2;
+  --t2-bg: #2b0a3d; --t2-ink: #ffd1f0; --t2-pop: #8af3ff;
+  --t3-bg: #fff06a; --t3-ink: #2b0a3d; --t3-pop: #ff5fa2;
+  --t4-bg: #b78cff; --t4-ink: #1a0630; --t4-pop: #fff06a;
+}
+[data-theme='citrus'] {
+  --t0-bg: #ffd400; --t0-ink: #1f2a00; --t0-pop: #ff5a00;
+  --t1-bg: #ff7a00; --t1-ink: #1f0f00; --t1-pop: #fff2b3;
+  --t2-bg: #0fa958; --t2-ink: #fffbe6; --t2-pop: #ffd400;
+  --t3-bg: #fff2b3; --t3-ink: #1f3a00; --t3-pop: #ff7a00;
+  --t4-bg: #1f3a00; --t4-ink: #ffd400; --t4-pop: #ff7a00;
+}
+[data-theme='ocean'] {
+  --t0-bg: #0047ff; --t0-ink: #e6f7ff; --t0-pop: #5cf2ff;
+  --t1-bg: #5cf2ff; --t1-ink: #001a4d; --t1-pop: #ff5c7a;
+  --t2-bg: #001a4d; --t2-ink: #5cf2ff; --t2-pop: #ffd23f;
+  --t3-bg: #ff5c7a; --t3-ink: #001a4d; --t3-pop: #e6f7ff;
+  --t4-bg: #e6f7ff; --t4-ink: #0047ff; --t4-pop: #ff5c7a;
+}
+[data-theme='cosmic'] {
+  --t0-bg: #120024; --t0-ink: #f5e1ff; --t0-pop: #ff4fd8;
+  --t1-bg: #4b00ff; --t1-ink: #f5e1ff; --t1-pop: #00f0ff;
+  --t2-bg: #ff4fd8; --t2-ink: #120024; --t2-pop: #ffe600;
+  --t3-bg: #00f0ff; --t3-ink: #120024; --t3-pop: #4b00ff;
+  --t4-bg: #ffe600; --t4-ink: #120024; --t4-pop: #ff4fd8;
+}
+[data-theme='candy'] {
+  --t0-bg: #ff2e63; --t0-ink: #fff5f7; --t0-pop: #ffde59;
+  --t1-bg: #08d9d6; --t1-ink: #252a34; --t1-pop: #ff2e63;
+  --t2-bg: #252a34; --t2-ink: #eaeaea; --t2-pop: #08d9d6;
+  --t3-bg: #ffde59; --t3-ink: #252a34; --t3-pop: #ff2e63;
+  --t4-bg: #a66cff; --t4-ink: #ffffff; --t4-pop: #ffde59;
+}
+
+[data-tone='0'] { --bg: var(--t0-bg); --fg: var(--t0-ink); --pop: var(--t0-pop); }
+[data-tone='1'] { --bg: var(--t1-bg); --fg: var(--t1-ink); --pop: var(--t1-pop); }
+[data-tone='2'] { --bg: var(--t2-bg); --fg: var(--t2-ink); --pop: var(--t2-pop); }
+[data-tone='3'] { --bg: var(--t3-bg); --fg: var(--t3-ink); --pop: var(--t3-pop); }
+[data-tone='4'] { --bg: var(--t4-bg); --fg: var(--t4-ink); --pop: var(--t4-pop); }
+
+/* ---------------------------------------------------------------- base */
 
 * { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
   min-height: 100dvh;
   font-family: var(--font-body);
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: hidden;
 }
 
 button, input { font: inherit; color: inherit; }
+img { max-width: 100%; }
 
-input {
-  padding: 0.85rem 1rem;
+:focus-visible { outline: 3px solid var(--c-violet); outline-offset: 3px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  border: 2.5px solid var(--night);
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
-  background: var(--surface);
+  padding: 0.85rem 1.4rem;
+  font-weight: 800;
+  background: #fff;
+  color: var(--night);
+  box-shadow: 4px 4px 0 var(--night);
+  transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  text-decoration: none;
 }
+.btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--night); }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--night); }
+.btn.primary { background: var(--c-sun); }
+.btn.hot { background: var(--c-tomato); color: #fff; }
+.btn.ghost { background: transparent; box-shadow: none; }
+.btn:disabled { opacity: 0.6; cursor: progress; transform: none; }
 
-button { cursor: pointer; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); background: transparent; padding: 0.85rem 1.25rem; font-weight: 700; }
-button.primary { background: var(--accent-2); color: var(--bg); border-color: transparent; }
-button:disabled { opacity: 0.7; cursor: progress; }
-button.chip { padding: 0.3rem 0.75rem; font-size: 0.85rem; font-weight: 600; }
-:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  border: 2px solid var(--night);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: #fff;
+  color: var(--night);
+}
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* --- Story typography (shared by every catalog component) --- */
-.wa-story { display: flex; flex-direction: column; justify-content: center; min-height: 0; container-type: size; }
+/* ---------------------------------------------------------------- story typography */
+/* Shared by every catalog component rendered inside the deck. */
+
+.wa-story {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+  color: var(--fg);
+}
 .wa-center { text-align: center; align-items: center; }
-.wa-eyebrow { margin: 0 0 0.75rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.8; }
-.wa-display { margin: 0 0 0.75rem; font-family: var(--font-display); font-size: clamp(2rem, 11cqi, 3.2rem); font-weight: 800; line-height: 0.95; letter-spacing: -0.03em; }
-.wa-title { margin: 0 0 0.5rem; font-family: var(--font-display); font-size: clamp(1.4rem, 8cqi, 2.1rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
-.wa-body { margin: 0; font-size: 1rem; line-height: 1.4; opacity: 0.9; }
+.wa-eyebrow {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  align-self: flex-start;
+}
+.wa-center .wa-eyebrow { align-self: center; }
+.wa-display {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 13cqi, 4rem);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.wa-title {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 8.5cqi, 2.4rem);
+  font-weight: 800;
+  font-stretch: 85%;
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.wa-body { margin: 0; font-size: clamp(0.95rem, 4.2cqi, 1.1rem); line-height: 1.35; font-weight: 600; text-wrap: pretty; }
+.wa-hint {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 1rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  animation: wa-pulse 1.4s ease-in-out infinite;
+}
+.wa-pop { color: var(--pop); }
+.wa-mark { background: var(--pop); color: var(--bg); padding: 0 0.2em; border-radius: 0.2em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+@keyframes wa-pulse { 50% { opacity: 0.45; transform: scale(0.97); } }
+@keyframes wa-rise { from { opacity: 0; transform: translateY(0.6em) rotate(2deg); } }
+@keyframes wa-pop-in { from { opacity: 0; transform: scale(0.3) rotate(-12deg); } }
+@keyframes wa-shake { 20%, 60% { transform: translateX(-6px) rotate(-2deg); } 40%, 80% { transform: translateX(6px) rotate(2deg); } }
 
 /* Freeform stories use A2UI's basic catalog; give them the same voice. */
-.deck a2ui-ng-column, .deck a2ui-column { align-self: center; }
-.deck h2 { font-family: var(--font-display); font-size: 1.8rem; line-height: 1; }
+.deck .story > a2ui-v09-component-host > :not([class*='wa-']) { display: flex; flex-direction: column; justify-content: center; height: 100%; color: var(--fg); }
+.deck h2 { font-family: var(--font-display); font-size: 2.2rem; font-stretch: 85%; line-height: 0.95; margin: 0 0 1rem; }
+.deck li { font-weight: 600; margin-block: 0.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

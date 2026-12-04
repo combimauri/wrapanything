@@ -10,14 +10,9 @@ export function pickLocale(input: string | null | undefined): Locale {
 export const CORE_STRINGS = {
   es: {
     coverTitle: (site: string, year: number) => `Tu ${year} en ${site}`,
-    coverBody: 'Esto es lo que dejaste en internet este año. Toca para avanzar.',
-    statTitles: ['Ni más ni menos', 'Para que conste', 'Así se ve tu año'],
-    statBody: '',
-    rankingTitle: (label: string) => label,
-    rankingBody: 'Tu podio del año.',
-    timelineBody: 'Así se repartió tu año.',
-    highlightTitle: 'Un momento del año',
+    coverBody: 'Esto es lo que dejaste en internet este año. Sube el volumen y toca para avanzar.',
     factsTitle: 'Datos sueltos',
+    defaultPersona: { title: 'Explorador/a de internet', emoji: '🧭', body: 'Dejaste huellas en todos lados y nosotros las seguimos.' },
     summaryTitle: (year: number) => `Tu ${year}, en una tarjeta`,
     confidence: {
       exact: 'Datos exactos de la fuente',
@@ -27,14 +22,9 @@ export const CORE_STRINGS = {
   },
   en: {
     coverTitle: (site: string, year: number) => `Your ${year} on ${site}`,
-    coverBody: 'This is what you left on the internet this year. Tap to continue.',
-    statTitles: ['No more, no less', 'For the record', 'This is your year'],
-    statBody: '',
-    rankingTitle: (label: string) => label,
-    rankingBody: 'Your podium of the year.',
-    timelineBody: 'How your year was spread out.',
-    highlightTitle: 'A moment of the year',
+    coverBody: 'This is what you left on the internet this year. Turn the volume up and tap to continue.',
     factsTitle: 'Odds and ends',
+    defaultPersona: { title: 'Internet explorer (the person, not the browser)', emoji: '🧭', body: 'You left footprints everywhere, and we followed them.' },
     summaryTitle: (year: number) => `Your ${year}, in one card`,
     confidence: {
       exact: 'Exact data from the source',

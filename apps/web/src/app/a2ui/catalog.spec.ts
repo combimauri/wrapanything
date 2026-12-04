@@ -26,7 +26,7 @@ const digest: SourceDigest = emptyDigest({
 describe('Wrapped catalog', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideA2UI({ catalogs: [createWrappedCatalog()] }), provideMarkdownRenderer()],
+      providers: [provideA2UI({ catalogs: [createWrappedCatalog()], useUniversalComponents: false }), provideMarkdownRenderer()],
     });
   });
 
@@ -44,7 +44,7 @@ describe('Wrapped catalog', () => {
         (c) => c.id === 'root',
       )?.children?.length,
     );
-    expect(el.querySelector('wa-story-cover')?.textContent).toContain('Tu 2026 en Letterboxd');
+    expect(el.querySelector('wa-story-cover')?.textContent?.replace(/\s+/g, ' ')).toContain('Tu 2026 en Letterboxd');
   });
 
   it('exposes the surface id the compiler targets', () => {

@@ -74,9 +74,9 @@ export class NanoPlanner {
     }
   }
 
-  async plan(session: LanguageModelSession, digest: SourceDigest): Promise<WrappedPlan | null> {
+  async plan(session: LanguageModelSession, digest: SourceDigest, locale: Locale): Promise<WrappedPlan | null> {
     try {
-      const raw = await session.prompt(buildPlannerUserPrompt(digest), {
+      const raw = await session.prompt(buildPlannerUserPrompt(digest, locale), {
         responseConstraint: PLAN_JSON_SCHEMA,
         signal: AbortSignal.timeout(60_000),
       });

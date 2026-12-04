@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Readability } from '@mozilla/readability';
-import { emptyDigest, toKey, type Highlight, type Locale, type SourceDigest, type Subject } from '@wrapanything/core';
+import { emptyDigest, toKey, type Highlight, type Locale, type PersonaHint, type SourceDigest, type Subject } from '@wrapanything/core';
+import { keywords, quotableSentences, wordCount } from '../../common/text';
 import { parseHTML } from 'linkedom';
 import { byMonth, inYear } from '../../common/dates';
 import { safeFetch } from '../../common/safe-fetch';
@@ -19,9 +20,39 @@ import { FeedAdapter } from './feed.adapter';
  */
 
 const L = {
-  es: { dated: 'Cosas fechadas este año', sections: 'Secciones', perMonth: 'Por mes', items: 'elementos', words: 'Palabras en la página', links: 'Enlaces' },
-  en: { dated: 'Dated items this year', sections: 'Sections', perMonth: 'Per month', items: 'items', words: 'Words on the page', links: 'Links' },
+  es: {
+    dated: 'Cosas fechadas este año', sections: 'Secciones', perMonth: 'Por mes', items: 'elementos', words: 'Palabras en la página',
+    links: 'Enlaces', images: 'Imágenes', reading: 'Minutos de lectura', minutes: 'min', keywords: 'Palabras que más se repiten',
+  },
+  en: {
+    dated: 'Dated items this year', sections: 'Sections', perMonth: 'Per month', items: 'items', words: 'Words on the page',
+    links: 'Links', images: 'Images', reading: 'Minutes to read', minutes: 'min', keywords: 'Most repeated words',
+  },
 } satisfies Record<Locale, unknown>;
+
+function genericPersona(page: PageRead, words: number, locale: Locale): PersonaHint {
+  const es = locale === 'es';
+  const type = page.ogType ?? '';
+  if (page.isPerson || type === 'profile')
+    return es
+      ? { emoji: '🪪', title: 'Marca personal', body: 'Tu página habla de ti mejor que cualquier bio de 160 caracteres.' }
+      : { emoji: '🪪', title: 'Personal brand', body: 'Your page speaks for you better than any 160-character bio.' };
+  if (type === 'article' || words > 1500)
+    return es
+      ? { emoji: '📜', title: 'Narrador/a de largo aliento', body: `${words} palabras. Aquí no se viene a leer en diagonal.` }
+      : { emoji: '📜', title: 'Long-form storyteller', body: `${words} words. Nobody skims here.` };
+  if (page.imageCount > page.linkCount / 2 && page.imageCount > 8)
+    return es
+      ? { emoji: '🖼️', title: 'Galería abierta', body: `${page.imageCount} imágenes: esta página entra por los ojos.` }
+      : { emoji: '🖼️', title: 'Open gallery', body: `${page.imageCount} images: this page is all about the eyes.` };
+  if (page.linkCount > 80)
+    return es
+      ? { emoji: '🕸️', title: 'Tejedor/a de enlaces', body: `${page.linkCount} enlaces. Todos los caminos salen de aquí.` }
+      : { emoji: '🕸️', title: 'Link weaver', body: `${page.linkCount} links. All roads start here.` };
+  return es
+    ? { emoji: '🧭', title: 'Rincón de internet', body: 'Un lugar con personalidad propia en medio del ruido.' }
+    : { emoji: '🧭', title: 'Corner of the internet', body: 'A place with its own personality amid the noise.' };
+}
 
 const MAX_TEXT = 6000;
 
@@ -72,7 +103,7 @@ export class GenericAdapter implements SourceAdapter {
   private fromPage(page: PageRead, ctx: AdapterContext): SourceDigest {
     const t = L[ctx.locale];
     const datedThisYear = page.dates.filter((d) => inYear(d, ctx.year));
-    const words = page.text.split(/\s+/).filter(Boolean).length;
+    const words = wordCount(page.text);
     const highlights: Highlight[] = page.cards.slice(0, 5).map((c) => ({ key: toKey(c.title), ...c }));
 
     return emptyDigest({
@@ -84,16 +115,26 @@ export class GenericAdapter implements SourceAdapter {
       confidence: 'inferred',
       subject: page.subject,
       stats: [
-        { key: 'dated_items', label: t.dated, value: datedThisYear.length, unit: t.items },
+        { key: 'reading_minutes', label: t.reading, value: Math.max(1, Math.round(words / 230)), unit: t.minutes },
         { key: 'words', label: t.words, value: words },
         { key: 'links', label: t.links, value: page.linkCount },
+        { key: 'images', label: t.images, value: page.imageCount },
+        { key: 'dated_items', label: t.dated, value: datedThisYear.length, unit: t.items },
       ].filter((s) => s.value > 0),
-      rankings: page.headings.length >= 3
-        ? [{ key: 'sections', label: t.sections, items: page.headings.slice(0, 5).map((label) => ({ label })) }]
-        : [],
+      rankings: [
+        { key: 'keywords', label: t.keywords, items: keywords(`${page.headings.join(' ')} ${page.headings.join(' ')} ${page.text}`, 8) },
+        { key: 'sections', label: t.sections, items: page.headings.slice(0, 5).map((label) => ({ label })) },
+      ].filter((r) => r.items.length >= 3),
+      quotes: [
+        ...(page.subject.description && page.subject.description.length >= 40
+          ? [{ key: 'quote_description', text: page.subject.description, source: page.siteName }]
+          : []),
+        ...quotableSentences(page.text, 3, page.siteName),
+      ].slice(0, 3),
+      persona: genericPersona(page, words, ctx.locale),
       timelines:
         datedThisYear.length >= 3
-          ? [{ key: 'items_by_month', label: t.perMonth, unit: t.items, points: byMonth(datedThisYear, ctx.year, ctx.locale) }]
+          ? [{ key: 'items_by_month', label: t.perMonth, unit: t.items, granularity: 'month', points: byMonth(datedThisYear, ctx.year, ctx.locale) }]
           : [],
       highlights,
       facts: page.facts,
@@ -112,6 +153,9 @@ interface PageRead {
   cards: Omit<Highlight, 'key'>[];
   facts: string[];
   linkCount: number;
+  imageCount: number;
+  ogType?: string;
+  isPerson: boolean;
 }
 
 export function readPage(html: string, baseUrl: string): PageRead {
@@ -148,8 +192,10 @@ export function readPage(html: string, baseUrl: string): PageRead {
     avatarUrl: abs(meta('og:image') ?? person?.image?.url ?? person?.image),
   };
 
+  // Site-wide activity feeds (recent changes, comments, history) say nothing about the page.
   const feeds = [...document.querySelectorAll('link[rel="alternate"]')]
     .filter((l) => /rss|atom/i.test(l.getAttribute('type') ?? ''))
+    .filter((l) => !/special:|recent ?changes|comments|history|revisions|cambios recientes|comentarios/i.test(`${l.getAttribute('href')} ${l.getAttribute('title')}`))
     .map((l) => abs(l.getAttribute('href')))
     .filter((u): u is string => !!u);
 
@@ -181,6 +227,7 @@ export function readPage(html: string, baseUrl: string): PageRead {
   const uniqueCards = cards.filter((c) => !seen.has(c.title) && seen.add(c.title));
 
   const linkCount = document.querySelectorAll('a[href]').length;
+  const imageCount = document.querySelectorAll('img').length;
   // Readability mutates the document, so it goes last.
   const article = new Readability(document as unknown as Document, { charThreshold: 200 }).parse();
   const text = (article?.textContent ?? document.body?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -201,6 +248,9 @@ export function readPage(html: string, baseUrl: string): PageRead {
     cards: uniqueCards,
     facts,
     linkCount,
+    imageCount,
+    ogType: meta('og:type'),
+    isPerson: !!person && ['Person', 'ProfilePage'].includes(String(person['@type'])),
   };
 }
 

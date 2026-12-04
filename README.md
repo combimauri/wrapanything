@@ -58,6 +58,31 @@ La meta es que el uso de los usuarios no cueste nada:
 
 Para un costo fijo y predecible, `LLM_BASE_URL` acepta cualquier servidor propio: Ollama, vLLM o llama.cpp con Qwen 2.5 3B/7B en un VPS.
 
+### Historias que se juegan
+
+Cada fuente tiene su **guion** (`packages/core/src/lib/recipes.ts`): GitHub abre con un juego de adivinar y un calendario de contribuciones; Letterboxd, con una cuenta regresiva de pósters y cómo repartiste las estrellas; una página cualquiera, con una cita y una nube de palabras clave. Los slots sin datos se saltan, y el modelo recibe el guion como borrador para reescribirlo con más gracia.
+
+| Historia | Componente | Interacción |
+| --- | --- | --- |
+| Portada | `StoryCover` | Sticker giratorio con el avatar y el título palabra por palabra |
+| Adivina | `GuessNumber` | Eliges entre tres números (los señuelos se calculan del dato real) |
+| Número | `BigNumber` | Cuenta hacia arriba, con un eco detrás |
+| Versus | `Versus` | Tocas el lado que crees que ganó |
+| Cuenta regresiva | `Countdown` | Cartas boca abajo del #5 al #1, con redoble |
+| Burbujas | `Bubbles` | Física simple: se arrastran y se revientan |
+| Barras | `BarTimeline` | Pasas el dedo para leer cada valor; el pico lleva corona |
+| Calendario | `Heatmap` | 12 mini calendarios; tocas un día |
+| Destacado | `Highlight` | Carta holográfica que se inclina y se da vuelta |
+| Cita | `PullQuote` | Frase textual de la fuente, revelada palabra por palabra |
+| Personaje | `Persona` | Raspadita (o botón «Revelar») |
+| Resumen | `SummaryCard` | Tarjeta coleccionable con cinco estilos |
+
+El `StoryDeck` las reproduce como historias de Instagram: autoplay con barras de progreso, mantener presionado para pausar, tocar a la izquierda o a la derecha para moverte, y teclado (←, →, espacio, M). Las historias interactivas esperan a que juegues. Cada historia toma uno de los cinco tonos del tema (hay ocho temas) y un fondo animado distinto.
+
+- **Música original y generativa** (`apps/web/src/app/audio/soundtrack.ts`): un secuenciador en Web Audio con pad, bajo, batería y arpegio. Cada tema tiene progresión y tempo propios, y la canción gana capas a medida que avanzas. No usa samples ni grabaciones, así que no hay nada que licenciar. También genera los efectos de las interacciones.
+- **Exportar como imagen:** cualquier historia se guarda como PNG de 1080×1920 (`html-to-image`), con vista previa para compartir o descargar. Las imágenes remotas pasan por `/api/img` (proxy same-origin, solo formatos raster) para que el canvas no se contamine.
+- **Demo sin red:** `/demo` y `/demo/cine` arman dos Wrapped con datos ficticios en el navegador.
+
 ### Fuentes
 
 | Fuente | Cómo | Precisión |
@@ -111,7 +136,6 @@ Una sola imagen (`Dockerfile`) sirve la API y la web, como spotless en Railway. 
 
 ## Pendientes
 
-- [ ] Exportar cada historia como imagen 1080×1920 (`html-to-image` ya está instalado; el patrón está en spotless).
 - [ ] Goodreads y Letterboxd completos subiendo su exportación CSV (procesada en el navegador, como spotless).
 - [ ] Más adaptadores: Strava, Spotify público, Last.fm, Mastodon/Bluesky, Steam, Duolingo, Stack Overflow.
 - [ ] Dejar que los modelos grandes emitan A2UI directo (validado con `PayloadValidator` de `@a2ui/web_core`), con el plan plano como red de seguridad.

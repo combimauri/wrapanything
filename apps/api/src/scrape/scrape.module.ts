@@ -5,10 +5,11 @@ import { GenericAdapter } from './adapters/generic.adapter';
 import { GitHubAdapter } from './adapters/github.adapter';
 import { DigestService } from './digest.service';
 import { HeadlessService } from './headless.service';
+import { ImageProxyController } from './image-proxy.controller';
 import { ScrapeController } from './scrape.controller';
 
 @Module({
-  controllers: [ScrapeController],
+  controllers: [ScrapeController, ImageProxyController],
   providers: [DigestService, GitHubAdapter, FeedAdapter, GenericAdapter, HeadlessService, LlmService],
   exports: [DigestService, LlmService],
 })

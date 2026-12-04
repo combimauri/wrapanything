@@ -11,7 +11,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(appRoutes, withComponentInputBinding()),
     provideHttpClient(withFetch()),
     // A2UI v1.0 renderer with the Wrapped catalog (basic catalog + story components).
-    provideA2UI({ catalogs: [createWrappedCatalog()] }),
+    // Native Angular components (no shadow DOM) so stories can be exported to PNG.
+    provideA2UI({ catalogs: [createWrappedCatalog()], useUniversalComponents: false }),
     provideMarkdownRenderer(),
   ],
 };

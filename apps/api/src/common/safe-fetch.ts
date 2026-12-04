@@ -128,6 +128,7 @@ export interface SafeResponse {
   status: number;
   contentType: string;
   text: string;
+  body: Buffer;
   truncated: boolean;
 }
 
@@ -174,9 +175,11 @@ export async function safeFetch(raw: string, options: SafeFetchOptions = {}): Pr
         chunks.push(chunk);
       }
     }
-    const text = new TextDecoder(charsetOf(contentType)).decode(Buffer.concat(chunks));
+    const body = Buffer.concat(chunks);
     if (!res.ok) throw new FetchFailedError(res.status, `Upstream HTTP ${res.status}`);
-    return { url: url.toString(), status: res.status, contentType, text, truncated };
+    const binary = /^(image|audio|video|font)\//i.test(contentType);
+    const text = binary ? '' : new TextDecoder(charsetOf(contentType)).decode(body);
+    return { url: url.toString(), status: res.status, contentType, text, body, truncated };
   }
   throw new FetchFailedError(310, 'Too many redirects');
 }

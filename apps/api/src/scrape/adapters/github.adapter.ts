@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { emptyDigest, type Highlight, type Locale, type RankingItem, type SourceDigest, type Stat } from '@wrapanything/core';
-import { byMonth, formatDay, monthLabels, weekdayName } from '../../common/dates';
+import { emptyDigest, type Highlight, type Locale, type PersonaHint, type RankingItem, type SourceDigest, type Stat } from '@wrapanything/core';
+import { byMonth, byWeekday, formatDay, monthLabels, weekdayName } from '../../common/dates';
 import { safeFetchJson } from '../../common/safe-fetch';
 import { AdapterNotApplicableError, type AdapterContext, type SourceAdapter } from './adapter';
 
@@ -26,7 +26,10 @@ const L = {
     stars: 'Estrellas recibidas en repos nuevos',
     languages: 'Tus lenguajes',
     repos: 'Dónde más commiteaste',
+    topRepos: 'Tus repos con más estrellas',
     byMonth: 'Contribuciones por mes',
+    byWeekday: 'Contribuciones por día de la semana',
+    daily: 'Contribuciones por día',
     days: 'días',
     busiestDay: (day: string, n: number) => `Tu día más intenso fue el ${day}: ${n} contribuciones.`,
     favWeekday: (wd: string) => `Tu día de la semana favorito para programar: ${wd}.`,
@@ -45,7 +48,10 @@ const L = {
     stars: 'Stars on new repos',
     languages: 'Your languages',
     repos: 'Where you committed the most',
+    topRepos: 'Your most starred repos',
     byMonth: 'Contributions per month',
+    byWeekday: 'Contributions per weekday',
+    daily: 'Contributions per day',
     days: 'days',
     busiestDay: (day: string, n: number) => `Your busiest day was ${day}: ${n} contributions.`,
     favWeekday: (wd: string) => `Your favorite weekday to code: ${wd}.`,
@@ -219,7 +225,26 @@ export class GitHubAdapter implements SourceAdapter {
           items: [...langCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([label, value]) => ({ label, value })),
         },
       ].filter((r) => r.items.length > 0),
-      timelines: [{ key: 'contributions_by_month', label: t.byMonth, points: monthly }],
+      timelines: [
+        { key: 'contributions_by_month', label: t.byMonth, granularity: 'month', points: monthly },
+        { key: 'contributions_by_weekday', label: t.byWeekday, granularity: 'weekday', points: weekdayPoints(weekdayTotals, locale) },
+        {
+          key: 'contributions_daily',
+          label: t.daily,
+          granularity: 'day',
+          points: days.map((d) => ({ label: d.date, value: d.contributionCount })),
+        },
+      ],
+      persona: githubPersona(locale, {
+        weekendShare: total(weekdayTotals) ? (weekdayTotals[0] + weekdayTotals[6]) / total(weekdayTotals) : 0,
+        longest,
+        activeDays,
+        contributions: cc.contributionCalendar.totalContributions,
+        prs: cc.totalPullRequestContributions,
+        reviews: cc.totalPullRequestReviewContributions,
+        languages: langCount.size,
+        newRepos: newRepos.length,
+      }),
       highlights: newRepos
         .sort((a, b) => b.stargazerCount - a.stargazerCount)
         .slice(0, 3)
@@ -255,8 +280,9 @@ export class GitHubAdapter implements SourceAdapter {
 
     const newRepos = repos.filter((r) => !r.fork && r.created_at.startsWith(`${year}`));
     const pushes = events.filter((e) => e.type === 'PushEvent' && e.created_at.startsWith(`${year}`));
+    const owned = repos.filter((r) => !r.fork);
     const langCount = new Map<string, number>();
-    for (const r of newRepos) if (r.language) langCount.set(r.language, (langCount.get(r.language) ?? 0) + 1);
+    for (const r of owned) if (r.language) langCount.set(r.language, (langCount.get(r.language) ?? 0) + 1);
 
     return emptyDigest({
       url,
@@ -273,13 +299,35 @@ export class GitHubAdapter implements SourceAdapter {
       ].filter((s) => s.value > 0),
       rankings: [
         {
+          key: 'repos',
+          label: t.topRepos,
+          unit: '★',
+          items: [...owned]
+            .sort((a, b) => b.stargazers_count - a.stargazers_count)
+            .slice(0, 5)
+            .map((r) => ({ label: r.name, sub: r.language ?? undefined, value: r.stargazers_count, url: r.html_url })),
+        },
+        {
           key: 'languages',
           label: t.languages,
           unit: 'repos',
           items: [...langCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([label, value]) => ({ label, value })),
         },
       ].filter((r) => r.items.length > 0),
-      timelines: [{ key: 'repos_by_month', label: t.newRepos, points: byMonth(newRepos.map((r) => r.created_at), year, locale) }],
+      timelines: [
+        { key: 'repos_by_month', label: t.newRepos, granularity: 'month', points: byMonth(newRepos.map((r) => r.created_at), year, locale) },
+        { key: 'contributions_by_weekday', label: t.byWeekday, granularity: 'weekday', points: byWeekday(pushes.map((e) => e.created_at), year, locale) },
+      ],
+      persona: githubPersona(locale, {
+        weekendShare: 0,
+        longest: 0,
+        activeDays: new Set(pushes.map((e) => e.created_at.slice(0, 10))).size,
+        contributions: pushes.length,
+        prs: 0,
+        reviews: 0,
+        languages: langCount.size,
+        newRepos: newRepos.length,
+      }),
       highlights: newRepos
         .sort((a, b) => b.stargazers_count - a.stargazers_count)
         .slice(0, 3)
@@ -323,4 +371,54 @@ function calendarStats(days: { date: string; contributionCount: number; weekday:
     }
   }
   return { longest, activeDays, busiest, weekdayTotals };
+}
+
+const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** GitHub weekdays come Sunday-first; stories read Monday-first. */
+function weekdayPoints(sundayFirst: number[], locale: Locale) {
+  return [1, 2, 3, 4, 5, 6, 0].map((wd) => ({ label: weekdayName(wd, locale).slice(0, 3), value: sundayFirst[wd] }));
+}
+
+interface GitHubShape {
+  weekendShare: number;
+  longest: number;
+  activeDays: number;
+  contributions: number;
+  prs: number;
+  reviews: number;
+  languages: number;
+  newRepos: number;
+}
+
+function githubPersona(locale: Locale, d: GitHubShape): PersonaHint {
+  const es = locale === 'es';
+  const pct = Math.round(d.weekendShare * 100);
+  if (d.longest >= 30)
+    return es
+      ? { emoji: '🔥', title: 'Imparable', body: `Encadenaste ${d.longest} días seguidos. El botón de commit ya te reconoce la huella.` }
+      : { emoji: '🔥', title: 'Unstoppable', body: `You chained ${d.longest} days in a row. The commit button knows your fingerprint.` };
+  if (pct >= 30)
+    return es
+      ? { emoji: '🏕️', title: 'Guerrero/a de fin de semana', body: `El ${pct}% de tus contribuciones cayó en sábado o domingo. El descanso puede esperar.` }
+      : { emoji: '🏕️', title: 'Weekend warrior', body: `${pct}% of your contributions landed on a Saturday or Sunday. Rest can wait.` };
+  if (d.reviews > d.prs && d.reviews >= 10)
+    return es
+      ? { emoji: '🛡️', title: 'Guardián/a del código', body: `Revisaste más (${d.reviews}) de lo que abriste (${d.prs}). Nada entra sin pasar por ti.` }
+      : { emoji: '🛡️', title: 'Keeper of the code', body: `You reviewed more (${d.reviews}) than you opened (${d.prs}). Nothing ships without you.` };
+  if (d.languages >= 5)
+    return es
+      ? { emoji: '🦜', title: 'Políglota', body: `Saltaste entre ${d.languages} lenguajes como quien cambia de canal.` }
+      : { emoji: '🦜', title: 'Polyglot', body: `You hopped across ${d.languages} languages like changing channels.` };
+  if (d.activeDays > 0 && d.activeDays <= 40 && d.contributions >= 100)
+    return es
+      ? { emoji: '⚡', title: 'Velocista', body: `Pocos días (${d.activeDays}), muchísimo movimiento. Cuando apareces, arrasas.` }
+      : { emoji: '⚡', title: 'Sprinter', body: `Few days (${d.activeDays}), a ton of action. When you show up, you sweep.` };
+  if (d.newRepos >= 5)
+    return es
+      ? { emoji: '💡', title: 'Fábrica de ideas', body: `Arrancaste ${d.newRepos} repos nuevos. Algunos serán leyenda, otros… experimentos.` }
+      : { emoji: '💡', title: 'Idea factory', body: `You started ${d.newRepos} new repos. Some will be legends, others… experiments.` };
+  return es
+    ? { emoji: '🧱', title: 'Constructor/a constante', body: 'Ladrillo a ladrillo, commit a commit. Así se hacen las cosas que duran.' }
+    : { emoji: '🧱', title: 'Steady builder', body: 'Brick by brick, commit by commit. That is how lasting things get built.' };
 }

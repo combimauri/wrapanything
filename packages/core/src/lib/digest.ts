@@ -54,11 +54,32 @@ export interface TimePoint {
   value: number;
 }
 
+/**
+ * How the points of a timeline are bucketed. `day` timelines (one point per day, label =
+ * ISO date) feed the heatmap story; the rest are drawn as bars.
+ */
+export type Granularity = 'month' | 'weekday' | 'hour' | 'day' | 'bucket';
+
 export interface Timeline {
   key: string;
   label: string;
   unit?: string;
+  granularity?: Granularity;
   points: TimePoint[];
+}
+
+/** A sentence taken verbatim from the source (never written by the model). */
+export interface Quote {
+  key: string;
+  text: string;
+  source?: string;
+}
+
+/** Archetype computed by the adapter from the data; the model may replace it with its own. */
+export interface PersonaHint {
+  title: string;
+  emoji: string;
+  body: string;
 }
 
 export interface Highlight {
@@ -92,6 +113,8 @@ export interface SourceDigest {
   rankings: Ranking[];
   timelines: Timeline[];
   highlights: Highlight[];
+  quotes: Quote[];
+  persona?: PersonaHint;
   /** Loose facts in plain text, useful for the model's copy. */
   facts: string[];
   /** Cleaned main text for generic pages, already truncated. */
@@ -122,6 +145,7 @@ export function emptyDigest(
     rankings: [],
     timelines: [],
     highlights: [],
+    quotes: [],
     facts: [],
     fetchedAt: new Date().toISOString(),
     ...partial,

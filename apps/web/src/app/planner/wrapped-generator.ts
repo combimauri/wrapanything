@@ -63,7 +63,7 @@ export class WrappedGenerator {
 
     const nanoSession = await session;
     if (nanoSession) {
-      plan = await this.nano.plan(nanoSession, digest);
+      plan = await this.nano.plan(nanoSession, digest, locale);
       if (plan) planner = 'nano';
     }
     if (!plan) {

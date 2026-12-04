@@ -87,7 +87,7 @@ export class LlmService {
 
   async plan(digest: SourceDigest, locale: Locale): Promise<PlanResult> {
     const system = buildPlannerSystemPrompt(locale);
-    const user = buildPlannerUserPrompt(digest);
+    const user = buildPlannerUserPrompt(digest, locale);
     for (const provider of this.providers) {
       if (!this.take(provider)) continue;
       try {
