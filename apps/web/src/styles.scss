@@ -1,0 +1,59 @@
+/* Global tokens + the shared typography of story components (rendered inside A2UI hosts). */
+
+:root {
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', system-ui, sans-serif;
+  --bg: #0d0d12;
+  --fg: #f6f3ea;
+  --surface: #1b1b24;
+  --danger: #ff7a7a;
+  --accent: #ff5a36;
+  --accent-2: #ffd23f;
+  color-scheme: dark;
+}
+
+[data-accent='ember'] { --accent: #ff5a36; --accent-2: #ffd23f; }
+[data-accent='lagoon'] { --accent: #00b3a4; --accent-2: #8cf5e4; }
+[data-accent='orchid'] { --accent: #b14aed; --accent-2: #ff9de6; }
+[data-accent='lime'] { --accent: #4caf27; --accent-2: #d9ff5b; }
+[data-accent='gold'] { --accent: #c9821a; --accent-2: #ffe08a; }
+[data-accent='ink'] { --accent: #3b5bfd; --accent-2: #9fd1ff; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+button, input { font: inherit; color: inherit; }
+
+input {
+  padding: 0.85rem 1rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+  background: var(--surface);
+}
+
+button { cursor: pointer; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); background: transparent; padding: 0.85rem 1.25rem; font-weight: 700; }
+button.primary { background: var(--accent-2); color: var(--bg); border-color: transparent; }
+button:disabled { opacity: 0.7; cursor: progress; }
+button.chip { padding: 0.3rem 0.75rem; font-size: 0.85rem; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* --- Story typography (shared by every catalog component) --- */
+.wa-story { display: flex; flex-direction: column; justify-content: center; min-height: 0; container-type: size; }
+.wa-center { text-align: center; align-items: center; }
+.wa-eyebrow { margin: 0 0 0.75rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.8; }
+.wa-display { margin: 0 0 0.75rem; font-family: var(--font-display); font-size: clamp(2rem, 11cqi, 3.2rem); font-weight: 800; line-height: 0.95; letter-spacing: -0.03em; }
+.wa-title { margin: 0 0 0.5rem; font-family: var(--font-display); font-size: clamp(1.4rem, 8cqi, 2.1rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.wa-body { margin: 0; font-size: 1rem; line-height: 1.4; opacity: 0.9; }
+
+/* Freeform stories use A2UI's basic catalog; give them the same voice. */
+.deck a2ui-ng-column, .deck a2ui-column { align-self: center; }
+.deck h2 { font-family: var(--font-display); font-size: 1.8rem; line-height: 1; }

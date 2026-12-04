@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17
+    container_name: wrapanything-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wrapanything
+      POSTGRES_USER: wrapanything
+      POSTGRES_PASSWORD: wrapanything
+    # 5433 so it can run next to spotless (5432).
+    ports:
+      - '5433:5432'
+    volumes:
+      - wrapanything-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U wrapanything -d wrapanything']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  wrapanything-pgdata:

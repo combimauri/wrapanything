@@ -1,0 +1,35 @@
+// WrapAnything data model. Connection URL lives in apps/api/prisma.config.ts (Prisma 7).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Wrap {
+  id              String   @id @default(cuid())
+  /// Short url-safe public id used in /w/:slug and /s/:slug.
+  slug            String   @unique
+  /// Normalized source link.
+  url             String
+  site            String
+  /// SourceKind: github | letterboxd | goodreads | youtube | feed | generic
+  kind            String
+  year            Int
+  locale          String
+  /// Name of the person / page the Wrapped is about (for Open Graph).
+  title           String
+  /// Who planned it: nano | groq | cloudflare | custom | fallback
+  planner         String
+  /// A2UI v1.0 messages compiled on the server. Replayed as-is by the renderer.
+  messages        Json
+  /// SHA-256 of the token returned on creation; needed to delete the Wrapped.
+  deleteTokenHash String
+  createdAt       DateTime @default(now())
+
+  @@index([url, year])
+}

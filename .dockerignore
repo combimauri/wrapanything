@@ -1,0 +1,9 @@
+node_modules
+dist
+tmp
+.nx
+.angular
+.git
+.env
+coverage
+apps/api/src/generated

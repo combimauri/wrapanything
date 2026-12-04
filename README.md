@@ -1,284 +1,119 @@
-# Nx Angular Repository
+# WrapAnything
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+**Un Wrapped de cualquier link.** Pegas tu GitHub, tu Letterboxd, tu canal de YouTube, tu blog o casi cualquier página, y te devuelve tu año en formato de historias.
 
-✨ A repository showcasing key [Nx](https://nx.dev) features for Angular monorepos ✨
+> Proyecto hermano de [Spotless](../spotless). Independiente: no está afiliado a Spotify ni a ninguna de las plataformas que lee.
 
-🚀 If you haven't connected to Nx Cloud yet, [complete your setup here](https://cloud.nx.app/get-started). Get faster builds with remote caching, distributed task execution, and self-healing CI. [See how your workspace can benefit](#nx-cloud).
+---
 
-## 📦 Project Overview
+## Cómo funciona
 
-This repository demonstrates a production-ready Angular monorepo with:
+```
+link
+ │
+ ▼
+POST /api/digest ── adaptador específico (GitHub, Letterboxd, YouTube, RSS/Atom)
+ │                  o scraper genérico (metadatos, JSON-LD, Readability, headless opcional)
+ ▼
+SourceDigest ── datos normalizados: stats, rankings, timelines, highlights, facts
+ │
+ ▼
+Planner en cascada (elige historias y escribe los textos; nunca escribe números)
+ │   1. Gemini Nano en el navegador (Prompt API de Chrome)        → $0, privado
+ │   2. POST /api/plan → modelos de pesos abiertos (Groq, Workers AI, Ollama…)
+ │   3. Plantillas deterministas                                  → siempre funciona
+ ▼
+WrappedPlan ── sanitizePlan() lo valida contra el digest
+ │
+ ▼
+compileWrapped() ── mensajes A2UI v1.0: una superficie, raíz StoryDeck
+ │
+ ▼
+Angular + @a2ui/angular ── catálogo «Wrapped» (propio) + catálogo básico de A2UI
+ │
+ ▼
+POST /api/wraps ── el servidor recompila y guarda los mensajes → /w/:slug, /s/:slug (Open Graph)
+```
 
-- **2 Applications**
+### Decisiones clave
 
-  - `shop` - Angular e-commerce application with product listings and detail views
-  - `api` - Backend API with Docker support serving product data
+| Decisión | Por qué |
+| --- | --- |
+| **El modelo nunca escribe números.** Las historias apuntan a una clave del digest (`ref: "commits"`) y el componente se enlaza al data model de A2UI con `@path`. | Los modelos chicos alucinan cifras. Así, en el peor caso, el texto queda flojo, pero los datos siempre son reales. |
+| **Plan plano, no A2UI crudo.** El modelo devuelve un `WrappedPlan` (un mismo objeto para todas las historias, con enums) y `compileWrapped()` lo traduce a A2UI. | Gemini Nano y los modelos de 3 a 8B siguen esquemas JSON planos con decodificación restringida mucho mejor que árboles de componentes con ids e hijos. Con modelos grandes, el siguiente paso es dejarlos emitir A2UI directo. |
+| **Catálogo mixto.** `BasicCatalog` de A2UI más `StoryDeck`, `StoryCover`, `BigNumber`, `TopList`, `BarTimeline`, `Highlight`, `Persona` y `SummaryCard`. Las historias `freeform` usan los componentes básicos (`Column` y `Text`). | Los componentes propios hacen que se vea como un Wrapped; los básicos dejan lugar a contenido que no encaja en una plantilla. |
+| **Una sola superficie A2UI** cuya raíz es `StoryDeck`, un contenedor que muestra un hijo a la vez. | El Wrapped entero es un documento A2UI serializable: lo guardamos tal cual y el link compartido lo reproduce. |
+| **El servidor compila lo que se guarda.** El cliente manda el plan (que pudo venir de Nano), nunca A2UI. | Un link compartido solo puede contener UI que produjo nuestro compilador. |
+| **`/api/plan` recibe el link, no el digest.** | Nadie puede usar nuestros modelos como un chat gratis mandando texto arbitrario. |
+| **Feeds antes que scraping.** Si una página publica un RSS/Atom con entradas del año, se usa el feed. | Las fechas estructuradas valen más que el texto adivinado. |
+| **SSRF cerrado.** `safeFetch` valida la IP resuelta *dentro* del lookup del socket (undici), así que no hay ventana de DNS rebinding. También revisa cada redirect, limita el tamaño y el tiempo y solo acepta los puertos 80 y 443. | El servicio descarga URLs que manda cualquiera. |
 
-- **6 Libraries**
+### Costo de los modelos
 
-  - `@org/feature-products` - Product listing feature (Angular)
-  - `@org/feature-product-detail` - Product detail feature (Angular)
-  - `@org/data` - Data access layer for shop features
-  - `@org/shared-ui` - Shared UI components
-  - `@org/models` - Shared data models
-  - `@org/products` - API product service library
+La meta es que el uso de los usuarios no cueste nada:
 
-- **E2E Testing**
-  - `shop-e2e` - Playwright tests for the shop application
+1. **Gemini Nano** corre en la máquina del usuario: Chrome 148+ de escritorio (Windows, macOS, Linux, Chromebook Plus). No está en Android ni en iOS. La primera vez descarga el modelo, por eso hay un botón «Activar» y no se descarga solo.
+2. **Free tiers de modelos abiertos**, todos con la misma API compatible con OpenAI, en el orden de `LLM_ORDER`. Cada proveedor tiene un tope diario (`*_DAILY_LIMIT`) para no salir del free tier; cuando se agota, la cascada pasa al siguiente.
+3. **Plantillas.** Sin IA, a $0.
 
-## 🚀 Quick Start
+Para un costo fijo y predecible, `LLM_BASE_URL` acepta cualquier servidor propio: Ollama, vLLM o llama.cpp con Qwen 2.5 3B/7B en un VPS.
+
+### Fuentes
+
+| Fuente | Cómo | Precisión |
+| --- | --- | --- |
+| GitHub | GraphQL (`contributionsCollection`) con `GITHUB_TOKEN`; sin token, la API REST | Exacta con token; parcial sin él |
+| Letterboxd | RSS del diario (`/usuario/rss/`): película, nota, fecha, rewatch | Parcial (últimas ~50) |
+| YouTube | Feed Atom del canal: últimos 15 videos con vistas | Parcial |
+| Blogs, podcasts, cualquier sitio con feed | RSS/Atom descubierto en la página | Parcial |
+| Cualquier otra página | Open Graph, JSON-LD, títulos, fechas, tarjetas, Readability y el modelo | Inferida |
+| Goodreads | ⚠️ Ya no expone RSS ni estanterías sin login. Por ahora cae al scraper genérico del perfil. | Inferida |
+
+---
+
+## Desarrollo
+
+Requisitos: Node 26, npm 11, Docker.
 
 ```bash
-# Clone the repository
-git clone <your-fork-url>
-cd <your-repository-name>
-
-# Install dependencies
-# (Note: You may need --legacy-peer-deps)
 npm install
-
-# Serve the Angular shop application (this will simultaneously serve the API backend)
-npx nx run shop:serve
-
-# ...or you can serve the API separately
-npx nx run api:serve
-
-# Build all projects
-npx nx run-many -t build
-
-# Run tests
-npx nx run-many -t test
-
-# Lint all projects
-npx nx run-many -t lint
-
-# Run e2e tests
-npx nx run shop-e2e:e2e
-
-# Run tasks in parallel
-
-npx nx run-many -t lint test build e2e --parallel=3
-
-# Visualize the project graph
-npx nx graph
+cp .env.example .env          # opcional: GITHUB_TOKEN, GROQ_API_KEY, CF_*, LLM_*
+npm run db:up                 # Postgres 17 en el puerto 5433 (5432 queda para spotless)
+npm run db:migrate
+npm run dev                   # web en :4200 + API en :3000 (proxy /api y /s)
 ```
 
-## ⭐ Featured Nx Capabilities
-
-This repository showcases several powerful Nx features:
-
-### 1. 🔒 Module Boundaries
-
-Enforces architectural constraints using tags. Each project has specific dependencies it can use:
-
-- `scope:shared` - Can be used by all projects
-- `scope:shop` - Shop-specific libraries
-- `scope:api` - API-specific libraries
-- `type:feature` - Feature libraries
-- `type:data` - Data access libraries
-- `type:ui` - UI component libraries
-
-**Try it out:**
+Sin ninguna clave funciona igual: GitHub va con datos parciales y el planner usa plantillas (o Gemini Nano si tu Chrome lo tiene).
 
 ```bash
-# See the current project graph and boundaries
-npx nx graph
-
-# View a specific project's details
-npx nx show project shop --web
+npx nx run-many -t lint test typecheck build
 ```
 
-[Learn more about module boundaries →](https://nx.dev/docs/features/enforce-module-boundaries)
-
-### 2. 🐳 Docker Integration
-
-The API project includes Docker support with automated targets and release management:
-
-```bash
-# Build Docker image
-npx nx run api:docker:build
-
-# Run Docker container
-npx nx run api:docker:run
-
-# Release with automatic Docker image versioning
-npx nx release
-```
-
-**Nx Release for Docker:** The repository is configured to use Nx Release for managing Docker image versioning and publishing. When running `nx release`, Docker images for the API project are automatically versioned and published based on the release configuration in `nx.json`. This integrates seamlessly with semantic versioning and changelog generation.
-
-[Learn more about Docker integration →](https://nx.dev/docs/guides/nx-release/release-docker-images)
-
-### 3. 🎭 Playwright E2E Testing
-
-End-to-end testing with Playwright is pre-configured:
-
-```bash
-# Run e2e tests
-npx nx run shop-e2e:e2e
-
-# Run e2e tests in CI mode
-npx nx run shop-e2e:e2e-ci
-```
-
-[Learn more about E2E testing →](https://nx.dev/docs/technologies/test-tools/playwright)
-
-### 4. ⚡ Vitest for Unit Testing
-
-Fast unit testing with Vite for Angular libraries:
-
-```bash
-# Test a specific library
-npx nx run data:test
-
-# Test all projects
-npx nx run-many -t test
-```
-
-[Learn more about Vite testing →](https://nx.dev/docs/technologies/build-tools/vite)
-
-### 5. 🔧 Self-Healing CI
-
-The CI pipeline includes `nx fix-ci` which automatically identifies and suggests fixes for common issues:
-
-```bash
-# In CI, this command provides automated fixes
-npx nx fix-ci
-```
-
-This feature helps maintain a healthy CI pipeline by automatically detecting and suggesting solutions for:
-
-- Missing dependencies
-- Incorrect task configurations
-- Cache invalidation issues
-- Common build failures
-
-[Learn more about self-healing CI →](https://nx.dev/docs/features/ci-features/self-healing-ci)
-
-## 📁 Project Structure
+### Estructura
 
 ```
-├── apps/
-│   ├── shop/           [scope:shop]    - Angular e-commerce app
-│   ├── shop-e2e/                       - E2E tests for shop
-│   └── api/            [scope:api]     - Backend API with Docker
-├── packages/
-│   ├── shop/
-│   │   ├── feature-products/        [scope:shop,type:feature] - Product listing
-│   │   ├── feature-product-detail/  [scope:shop,type:feature] - Product details
-│   │   ├── data/                    [scope:shop,type:data]    - Data access
-│   │   └── shared-ui/               [scope:shop,type:ui]      - UI components
-│   ├── api/
-│   │   └── products/    [scope:api]    - Product service
-│   └── shared/
-│       └── models/      [scope:shared,type:data] - Shared models
-├── nx.json             - Nx configuration
-├── tsconfig.json       - TypeScript configuration
-└── eslint.config.mjs   - ESLint with module boundary rules
+apps/web        Angular 22 (zoneless, signals, signal forms) + renderer A2UI
+  src/app/a2ui      catálogo Wrapped: esquemas zod + componentes de historia
+  src/app/planner   cascada: NanoPlanner (Prompt API) → API → plantillas
+apps/api        NestJS 12
+  src/scrape        safeFetch, adaptadores, scraper genérico, headless opcional
+  src/llm           cascada de proveedores compatibles con OpenAI
+  src/wraps         guardado (Prisma 7 + Postgres) y /s/:slug con Open Graph
+packages/core   compartido: SourceDigest, WrappedPlan (+ JSON Schema), prompt,
+                plan determinista, sanitizePlan, compileWrapped (→ A2UI v1.0)
 ```
 
-## 🏷️ Understanding Tags
+### Deploy
 
-This repository uses tags to enforce module boundaries:
+Una sola imagen (`Dockerfile`) sirve la API y la web, como spotless en Railway. Antes de cada deploy, `npx prisma migrate deploy --config prisma.config.ts`. Para páginas que solo renderizan con JavaScript: `HEADLESS_ENABLED=true` y build con `--build-arg WITH_CHROMIUM=true`.
 
-| Project            | Tags                         | Can Import From              |
-| ------------------ | ---------------------------- | ---------------------------- |
-| `shop`             | `scope:shop`                 | `scope:shop`, `scope:shared` |
-| `api`              | `scope:api`                  | `scope:api`, `scope:shared`  |
-| `feature-products` | `scope:shop`, `type:feature` | `scope:shop`, `scope:shared` |
-| `data`             | `scope:shop`, `type:data`    | `scope:shared`               |
-| `models`           | `scope:shared`, `type:data`  | Nothing (base library)       |
+---
 
-## 📚 Useful Commands
+## Pendientes
 
-```bash
-# Project exploration
-npx nx graph                                    # Interactive dependency graph
-npx nx list                                     # List installed plugins
-npx nx show project shop --web                 # View project details
-
-# Development
-npx nx run shop:serve                              # Serve Angular app
-npx nx run api:serve                               # Serve backend API
-npx nx run shop:build                              # Build Angular app
-npx nx run data:test                               # Test a specific library
-npx nx run feature-products:lint                   # Lint a specific library
-
-# Running multiple tasks
-npx nx run-many -t build                       # Build all projects
-npx nx run-many -t test --parallel=3          # Test in parallel
-npx nx run-many -t lint test build            # Run multiple targets
-
-# Affected commands (great for CI)
-npx nx affected -t build                       # Build only affected projects
-npx nx affected -t test                        # Test only affected projects
-
-# Docker operations
-npx nx run api:docker:build                        # Build Docker image
-npx nx run api:docker:run                          # Run Docker container
-```
-
-## 🎯 Adding New Features
-
-### Generate a new Angular application:
-
-```bash
-npx nx g @nx/angular:app my-app
-```
-
-### Generate a new Angular library:
-
-```bash
-npx nx g @nx/angular:lib my-lib
-```
-
-### Generate a new Angular component:
-
-```bash
-npx nx g @nx/angular:component my-component --project=my-lib
-```
-
-### Generate a new API library:
-
-```bash
-npx nx g @nx/node:lib my-api-lib
-```
-
-You can use `npx nx list` to see all available plugins and `npx nx list <plugin-name>` to see all generators for a specific plugin.
-
-## Nx Cloud
-
-Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) pipeline. It includes features such as:
-
-- [Remote caching](https://nx.dev/docs/features/ci-features/remote-cache?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task distribution across multiple machines](https://nx.dev/docs/features/ci-features/distribute-task-execution?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task flakiness detection and rerunning](https://nx.dev/docs/features/ci-features/flaky-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Install Nx Console
-
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
-
-[Install Nx Console &raquo;](https://nx.dev/docs/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## 🔗 Learn More
-
-- [Nx Documentation](https://nx.dev/docs)
-- [Angular Monorepo Tutorial](https://nx.dev/docs/getting-started/tutorials/angular-monorepo-tutorial)
-- [Module Boundaries](https://nx.dev/docs/features/enforce-module-boundaries)
-- [Docker Integration](https://nx.dev/docs/guides/nx-release/release-docker-images)
-- [Playwright Testing](https://nx.dev/docs/technologies/test-tools/playwright)
-- [Vite with Angular](https://nx.dev/docs/technologies/build-tools/vite)
-- [Nx Cloud](https://nx.dev/nx-cloud)
-- [Releasing Packages](https://nx.dev/docs/features/manage-releases)
-
-## 💬 Community
-
-Join the Nx community:
-
-- [Discord](https://go.nx.dev/community)
-- [X (Twitter)](https://twitter.com/nxdevtools)
-- [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [YouTube](https://www.youtube.com/@nxdevtools)
-- [Blog](https://nx.dev/blog)
+- [ ] Exportar cada historia como imagen 1080×1920 (`html-to-image` ya está instalado; el patrón está en spotless).
+- [ ] Goodreads y Letterboxd completos subiendo su exportación CSV (procesada en el navegador, como spotless).
+- [ ] Más adaptadores: Strava, Spotify público, Last.fm, Mastodon/Bluesky, Steam, Duolingo, Stack Overflow.
+- [ ] Dejar que los modelos grandes emitan A2UI directo (validado con `PayloadValidator` de `@a2ui/web_core`), con el plan plano como red de seguridad.
+- [ ] Caché persistente de digests en Postgres y respeto a `robots.txt`.
+- [ ] Probar la imagen de Docker en Railway (todavía no se construyó).

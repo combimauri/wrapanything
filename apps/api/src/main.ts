@@ -1,153 +1,74 @@
-#!/usr/bin/env tsx
-// @nx-target-name: serve
-import express from 'express';
-import { ProductsService } from '@org/api/products';
-import {
-  ApiResponse,
-  Product,
-  ProductFilter,
-  PaginatedResponse,
-} from '@org/models';
+import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { AppModule } from './app/app.module';
 
-const host = process.env.HOST ?? 'localhost';
-const port = process.env.PORT ? Number(process.env.PORT) : 3333;
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  const config = app.get(ConfigService);
 
-const app = express();
-const productsService = new ProductsService();
+  const globalPrefix = 'api';
+  app.setGlobalPrefix(globalPrefix, { exclude: [{ path: 's/:slug', method: RequestMethod.GET }] });
+  app.useBodyParser('json', { limit: '256kb' });
+  app.disable('x-powered-by');
 
-// Middleware
-app.use(express.json());
+  const trustProxy = config.get<string>('TRUST_PROXY');
+  if (trustProxy) app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
 
-// CORS configuration for Angular app
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header(
-    'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept',
-  );
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
-  } else {
-    next();
+  const origins = (config.get<string>('WEB_ORIGIN') ?? 'http://localhost:4200')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  app.enableCors({ origin: origins, exposedHeaders: ['Retry-After'] });
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidUnknownValues: false }));
+  app.enableShutdownHooks();
+
+  // Production: this same process serves the Angular build, so the whole app lives on one
+  // domain (/api/* and /s/* → Nest, everything else → the SPA).
+  const webDir = config.get<string>('WEB_DIST_DIR');
+  if (webDir && existsSync(join(webDir, 'index.html'))) serveWebApp(app, webDir);
+
+  // API_PORT locally; PORT on hosting platforms.
+  const port = Number(config.get<string>('API_PORT') ?? config.get<string>('PORT') ?? 3000);
+  await app.listen(port);
+  // Set when Nx waits for this server to be ready
+  if (process.env.NX_READY_SIGNAL_SOCKET) {
+    try {
+      // Function keeps TypeScript and bundlers from rewriting or bundling the import
+      const load = new Function('s', 'return import(s)') as (
+        s: string,
+      ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
+      (await load('@nx/js/ready-signal')).emitReadySignal(app.getHttpServer());
+    } catch {
+      // @nx/js isn't installed
+    }
   }
-});
+  Logger.log(`WrapAnything API running on http://localhost:${port}/${globalPrefix}`);
+}
 
-app.get('/', (req, res) => {
-  res.send({ message: 'Hello API' });
-});
+/** Hashed build files (main-ABC123.js, chunk-XYZ.js, styles-….css, fonts) never change. */
+const HASHED_ASSET = /-[A-Za-z0-9_]{8,}\.(?:js|css|woff2?|png|jpe?g|svg|webp)$/;
 
-// Products endpoints
-app.get('/api/products', (req, res) => {
-  try {
-    const filter: ProductFilter = {};
+function serveWebApp(app: NestExpressApplication, webDir: string) {
+  const index = join(webDir, 'index.html');
+  app.useStaticAssets(webDir, {
+    index: false,
+    setHeaders: (res, path) => {
+      res.setHeader('Cache-Control', HASHED_ASSET.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+    },
+  });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (req.path === '/api' || req.path.startsWith('/api/') || req.path.startsWith('/s/')) return next();
+    if (!req.accepts('html')) return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(index);
+  });
+  Logger.log(`Serving web app from ${webDir}`);
+}
 
-    if (req.query.category) {
-      filter.category = req.query.category as string;
-    }
-    if (req.query.minPrice) {
-      filter.minPrice = Number(req.query.minPrice);
-    }
-    if (req.query.maxPrice) {
-      filter.maxPrice = Number(req.query.maxPrice);
-    }
-    if (req.query.inStock !== undefined) {
-      filter.inStock = req.query.inStock === 'true';
-    }
-    if (req.query.searchTerm) {
-      filter.searchTerm = req.query.searchTerm as string;
-    }
-
-    const page = req.query.page ? Number(req.query.page) : 1;
-    const pageSize = req.query.pageSize ? Number(req.query.pageSize) : 12;
-
-    const result = productsService.getAllProducts(filter, page, pageSize);
-
-    const response: ApiResponse<PaginatedResponse<Product>> = {
-      data: result,
-      success: true,
-    };
-
-    res.json(response);
-  } catch (error) {
-    const response: ApiResponse<null> = {
-      data: null,
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-    res.status(500).json(response);
-  }
-});
-
-app.get('/api/products/:id', (req, res) => {
-  try {
-    const product = productsService.getProductById(req.params.id);
-
-    if (!product) {
-      const response: ApiResponse<null> = {
-        data: null,
-        success: false,
-        error: 'Product not found',
-      };
-      return res.status(404).json(response);
-    }
-
-    const response: ApiResponse<Product> = {
-      data: product,
-      success: true,
-    };
-
-    res.json(response);
-  } catch (error) {
-    const response: ApiResponse<null> = {
-      data: null,
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-    res.status(500).json(response);
-  }
-});
-
-app.get('/api/products-metadata/categories', (req, res) => {
-  try {
-    const categories = productsService.getCategories();
-    const response: ApiResponse<string[]> = {
-      data: categories,
-      success: true,
-    };
-    res.json(response);
-  } catch (error) {
-    const response: ApiResponse<null> = {
-      data: null,
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-    res.status(500).json(response);
-  }
-});
-
-app.get('/api/products-metadata/price-range', (req, res) => {
-  try {
-    const priceRange = productsService.getPriceRange();
-    const response: ApiResponse<{ min: number; max: number }> = {
-      data: priceRange,
-      success: true,
-    };
-    res.json(response);
-  } catch (error) {
-    const response: ApiResponse<null> = {
-      data: null,
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-    res.status(500).json(response);
-  }
-});
-
-const server = app.listen(port, host, () => {
-  console.log(`[ ready ] http://${host}:${port}`);
-});
-
-process.on('SIGTERM', () => {
-  server.close(() => process.exit(0));
-});
+bootstrap();

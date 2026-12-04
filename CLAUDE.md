@@ -21,3 +21,13 @@
 - The `nx-generate` skill handles generator discovery internally - don't call nx_docs just to look up generator syntax
 
 <!-- nx configuration end-->
+
+# WrapAnything
+
+Read README.md first: it explains the pipeline (link → SourceDigest → planner cascade → WrappedPlan → A2UI v1.0 messages → Angular renderer) and the reasons behind it.
+
+- Shared logic lives in `packages/core` (`@wrapanything/core`): digest/plan types, prompt, deterministic plan, `sanitizePlan`, `compileWrapped`. Both apps import it; keep it free of Node-only and DOM-only code.
+- Models never write numbers: stories reference digest keys (`ref`) and components bind with `@path`. Keep it that way.
+- A new story component needs: a type in `STORY_TYPES` (core/plan.ts), a case in `compileWrapped`, a zod API + Angular component registered in `apps/web/src/app/a2ui/catalog.ts`, and a line in the planner prompt. `catalog.spec.ts` checks the compiler and catalog agree.
+- Every outbound request to a user-provided URL must go through `safeFetch` (apps/api/src/common/safe-fetch.ts).
+- Commands: `npm run dev`, `npm run db:up`, `npm run db:migrate`, `npx nx run-many -t lint test typecheck build`.
