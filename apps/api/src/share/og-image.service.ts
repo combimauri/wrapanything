@@ -74,7 +74,18 @@ export class OgImageService {
     const persona = components.find((c) => c['component'] === 'Persona');
     const theme = (THEMES as readonly string[]).includes(String(root?.['theme'])) ? (root!['theme'] as Theme) : 'sunset';
     const fmt = new Intl.NumberFormat(wrap.locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const stats = Object.values((model['stats'] ?? {}) as Record<string, { value: number; label: string; unit?: string }>)
+    // Postgres jsonb reorders object keys, so "the first three stats" means nothing here.
+    // Use the stats the Wrapped itself features (guess / big number / versus, in story
+    // order), then fill with the largest remaining ones.
+    const all = (model['stats'] ?? {}) as Record<string, { value: number; label: string; unit?: string }>;
+    const featured = components
+      .filter((c) => ['GuessNumber', 'BigNumber', 'Versus'].includes(String(c['component'])))
+      .flatMap((c) => ['value', 'leftvalue', 'rightvalue'].map((k) => (c[k] as { '@path'?: string } | undefined)?.['@path']))
+      .map((path) => /^\/stats\/([^/]+)\/value$/.exec(path ?? '')?.[1])
+      .filter((key): key is string => !!key && !!all[key]);
+    const keys = [...new Set([...featured, ...Object.keys(all).sort((a, b) => all[b].value - all[a].value)])];
+    const stats = keys
+      .map((key) => all[key])
       .filter((s) => s && s.value > 0)
       .slice(0, 3)
       .map((s) => ({ value: s.value >= 10_000 ? fmt.format(s.value) : new Intl.NumberFormat(wrap.locale).format(s.value), label: s.label }));
