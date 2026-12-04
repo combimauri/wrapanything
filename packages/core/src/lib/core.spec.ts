@@ -125,6 +125,17 @@ describe('model io', () => {
     expect(parsePlan('lo siento, no puedo')).toBeNull();
   });
 
+  it('trims overshooting models instead of discarding their plan', () => {
+    const long = { type: 'freeform', title: 'x'.repeat(200), body: '', ref: '', ref2: '', emoji: '', lines: Array(9).fill('una línea') };
+    const plan = parsePlan(JSON.stringify({ theme: 'neon', stories: [{ type: 'cover', title: 'Hola' }, long, { type: 'wat', title: 'drop me' }, { type: 'summary', title: 'Fin', lines: ['a'] }] }));
+    expect(plan?.theme).toBe('sunset');
+    expect(plan?.stories.map((s) => s.type)).toEqual(['cover', 'freeform', 'summary']);
+    expect(plan?.stories[1].lines).toHaveLength(6);
+    expect(plan?.stories[1].title.length).toBe(110);
+    // A bare array of stories (some models drop the wrapper object).
+    expect(parsePlan(JSON.stringify([{ type: 'cover', title: 'a' }, { type: 'persona', title: 'b' }, { type: 'summary', title: 'c' }]))?.stories).toHaveLength(3);
+  });
+
   it('exposes a JSON schema and a compact prompt with the suggested outline', () => {
     expect(PLAN_JSON_SCHEMA['type']).toBe('object');
     const prompt = buildPlannerUserPrompt(github, 'es');

@@ -69,20 +69,46 @@ export const PLAN_JSON_SCHEMA = zodToJsonSchema(PlanSchema, {
   target: 'jsonSchema7',
 }) as Record<string, unknown>;
 
-/** Parses model output leniently (code fences, trailing prose, missing optional fields). */
+/**
+ * Parses model output leniently and validates it. Models routinely overshoot limits
+ * (seven lines instead of six, a long title) or wrap things differently (a bare array of
+ * stories, code fences, prose around the JSON). Those are trimmed or unwrapped here
+ * instead of throwing away an otherwise good plan; anything still invalid returns null.
+ */
 export function parsePlan(raw: string): WrappedPlan | null {
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-  try {
-    const json = JSON.parse(raw.slice(start, end + 1)) as { stories?: Record<string, unknown>[] } & Record<string, unknown>;
-    // Small models drop fields they think are empty; fill them before validating.
-    if (Array.isArray(json.stories)) {
-      json.stories = json.stories.map((s) => ({ title: '', body: '', ref: '', ref2: '', emoji: '', lines: [], ...s }));
+  const json = extractJson(raw);
+  if (json === undefined) return null;
+  const root = (Array.isArray(json) ? { stories: json } : json) as Record<string, unknown>;
+  if (!root || typeof root !== 'object' || !Array.isArray(root['stories'])) return null;
+
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const stories = (root['stories'] as Record<string, unknown>[])
+    .filter((s) => s && typeof s === 'object' && (STORY_TYPES as readonly string[]).includes(String(s['type'])))
+    .slice(0, 14)
+    .map((s) => ({
+      type: s['type'],
+      title: text(s['title'], 110),
+      body: text(s['body'], 240),
+      ref: text(s['ref'], 40),
+      ref2: text(s['ref2'], 40),
+      emoji: text(s['emoji'], 8),
+      lines: (Array.isArray(s['lines']) ? s['lines'] : []).map((l) => text(l, 120)).filter(Boolean).slice(0, 6),
+    }));
+  const theme = (THEMES as readonly string[]).includes(String(root['theme'])) ? root['theme'] : 'sunset';
+  const result = PlanSchema.safeParse({ theme, stories });
+  return result.success ? result.data : null;
+}
+
+function extractJson(raw: string): unknown {
+  const candidates = [raw.indexOf('{'), raw.indexOf('[')].filter((i) => i >= 0).sort((a, b) => a - b);
+  for (const start of candidates) {
+    const end = raw.lastIndexOf(raw[start] === '{' ? '}' : ']');
+    if (end <= start) continue;
+    try {
+      return JSON.parse(raw.slice(start, end + 1));
+    } catch {
+      /* try the next candidate */
     }
-    const result = PlanSchema.safeParse(json);
-    return result.success ? result.data : null;
-  } catch {
-    return null;
   }
+  return undefined;
 }

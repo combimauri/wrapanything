@@ -65,10 +65,11 @@ export class LlmService {
               id: 'cloudflare',
               baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.get('CF_ACCOUNT_ID')}/ai/v1`,
               apiKey: config.get('CF_API_TOKEN'),
-              // Listed as JSON-mode capable; ~65 neurons per Wrapped → ~150/day in the 10k free neurons.
-              model: config.get('CF_MODEL') ?? '@cf/meta/llama-3.1-8b-instruct',
-              dailyLimit: Number(config.get('CF_DAILY_LIMIT') ?? 150),
-              jsonSchema: true,
+              // Tested 2026-12-04: valid plans in ~8 s with json_object (json_schema made every
+              // Workers AI model take 40–55 s or break). ~50 neurons per Wrapped → ~200/day free.
+              model: config.get('CF_MODEL') ?? '@cf/openai/gpt-oss-20b',
+              dailyLimit: Number(config.get('CF_DAILY_LIMIT') ?? 180),
+              jsonSchema: false,
             }
           : null,
       custom: config.get('LLM_BASE_URL')
