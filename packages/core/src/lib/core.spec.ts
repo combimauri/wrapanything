@@ -87,6 +87,16 @@ describe('sanitizePlan', () => {
     expect(plan.stories.filter((s) => s.type === 'persona').map((s) => s.title)).toEqual(['La lechuza']);
     expect(plan.stories.length).toBeGreaterThanOrEqual(7);
   });
+
+  it('never lets a quiz spoil its own answer', () => {
+    const plan = sanitizePlan(
+      github,
+      { theme: 'candy', stories: [blank({ type: 'guess', ref: 'contributions', title: '¿Fueron 1234?', body: 'Opciones: 1000, 1234, 2000' })] },
+      'es',
+    );
+    const guess = plan.stories.find((s) => s.type === 'guess');
+    expect(`${guess?.title} ${guess?.body}`).not.toMatch(/\d/);
+  });
 });
 
 describe('compileWrapped', () => {

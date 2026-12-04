@@ -181,6 +181,17 @@ export function sanitizePlan(digest: SourceDigest, plan: WrappedPlan, locale: Lo
   }
 
   const fallback = buildFallbackPlan(digest, locale).stories.slice(1, -1);
+
+  // Quizzes must not spoil (or contradict) their own answer: a model that writes numbers
+  // into a guess/versus story gets the recipe copy instead.
+  for (let i = 0; i < middle.length; i++) {
+    const s = middle[i];
+    if ((s.type === 'guess' || s.type === 'versus') && /\d/.test(`${s.title} ${s.body}`)) {
+      const recipe = fallback.find((f) => f.type === s.type && f.ref === s.ref);
+      middle[i] = { ...s, title: recipe?.title || s.title.replace(/[\d.,\s]*\d[\d.,]*/g, ' ').trim(), body: recipe?.body ?? '' };
+    }
+  }
+
   if (middle.length < 5) {
     for (const s of fallback) {
       const id = `${s.type}:${s.ref || s.title}`;

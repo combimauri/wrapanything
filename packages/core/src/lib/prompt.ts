@@ -40,6 +40,7 @@ export function buildPlannerSystemPrompt(locale: Locale): string {
     '- Start with cover, end with summary, include exactly one persona and at least two interactive stories (guess, versus, countdown, bubbles).',
     '- Start from the SUGGESTED OUTLINE: keep its structure unless the data clearly calls for something better, and rewrite every title and body with more personality.',
     '- Only use refs that appear in the data. Never invent numbers, names or dates.',
+    '- guess and versus are quizzes: their title and body must not contain any number or reveal the answer.',
     '- Unused fields: ref "", ref2 "", emoji "", lines [].',
     `- type is one of: ${STORY_TYPES.join(', ')}.`,
     `- theme is one of: ${THEMES.join(', ')} (pick the one that fits the mood).`,
