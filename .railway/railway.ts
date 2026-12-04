@@ -6,10 +6,12 @@
  *
  * One service runs the Docker image (NestJS API + Angular build on the same domain)
  * and one managed PostgreSQL database. Model and GitHub keys are optional secrets set
- * in the Railway dashboard (never in this file): without them the app still works with
- * Gemini Nano in the browser and deterministic templates.
+ * in the Railway dashboard (never in this file). They are declared with `preserve()`:
+ * IaC manages every variable, so an undeclared dashboard variable would be deleted on
+ * the next apply. Without them the app still works with Gemini Nano in the browser and
+ * deterministic templates.
  */
-import { defineRailway, github, postgres, project, service } from 'railway/iac';
+import { defineRailway, github, postgres, preserve, project, service } from 'railway/iac';
 
 const ORIGIN = 'https://wrapanything.combinatoria.club';
 
@@ -39,6 +41,11 @@ export default defineRailway(() => {
       // Planner cascade order; providers without keys are skipped.
       LLM_ORDER: 'groq,cloudflare,custom',
       HEADLESS_ENABLED: 'false',
+      // Secrets: values live only in Railway (Variables tab); preserve() keeps them on apply.
+      GROQ_API_KEY: preserve(),
+      CF_ACCOUNT_ID: preserve(),
+      CF_API_TOKEN: preserve(),
+      GITHUB_TOKEN: preserve(),
     },
   });
 
