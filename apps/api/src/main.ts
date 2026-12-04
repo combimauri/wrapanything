@@ -3,16 +3,22 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AppModule } from './app/app.module';
+import { metaTags, ShareMetaService } from './share/share.controller';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   const config = app.get(ConfigService);
 
   const globalPrefix = 'api';
-  app.setGlobalPrefix(globalPrefix, { exclude: [{ path: 's/:slug', method: RequestMethod.GET }] });
+  app.setGlobalPrefix(globalPrefix, {
+    exclude: [
+      { path: 's/:slug', method: RequestMethod.GET },
+      { path: 's/:slug/og.png', method: RequestMethod.GET },
+    ],
+  });
   app.useBodyParser('json', { limit: '256kb' });
   app.disable('x-powered-by');
 
@@ -67,6 +73,10 @@ const HASHED_ASSET = /-[A-Za-z0-9_]{8,}\.(?:js|css|woff2?|png|jpe?g|svg|webp)$/;
 
 function serveWebApp(app: NestExpressApplication, webDir: string) {
   const index = join(webDir, 'index.html');
+  const html = readFileSync(index, 'utf8');
+  const shareMeta = app.get(ShareMetaService);
+  // Static link-preview tags of the home page, swapped for the Wrapped's own on /w/:slug.
+  const generic = /<meta (?:name="description"|property="og:[^"]+"|name="twitter:[^"]+")[^>]*>\s*/g;
   app.useStaticAssets(webDir, {
     index: false,
     setHeaders: (res, path) => {
@@ -78,7 +88,19 @@ function serveWebApp(app: NestExpressApplication, webDir: string) {
     if (req.path === '/api' || req.path.startsWith('/api/') || req.path.startsWith('/s/')) return next();
     if (!req.accepts('html')) return next();
     res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(index);
+    const slug = /^\/w\/([\w-]{1,32})\/?$/.exec(req.path)?.[1];
+    if (!slug) return res.sendFile(index);
+    shareMeta
+      .forSlug(slug)
+      .then((m) => {
+        if (!m) return res.sendFile(index);
+        const page = html
+          .replace(generic, '')
+          .replace(/<title>[^<]*<\/title>/, `<title>${m.title}</title>`)
+          .replace('</head>', `${metaTags(m)}\n</head>`);
+        res.type('html').send(page);
+      })
+      .catch(() => res.sendFile(index));
   });
   Logger.log(`Serving web app from ${webDir}`);
 }

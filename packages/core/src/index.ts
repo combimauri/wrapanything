@@ -5,3 +5,4 @@ export * from './lib/prompt';
 export * from './lib/fallback-plan';
 export * from './lib/recipes';
 export * from './lib/compile';
+export * from './lib/themes';

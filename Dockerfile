@@ -48,6 +48,7 @@ RUN npm install --omit=dev --no-audit --no-fund --ignore-scripts \
  && npm cache clean --force
 
 COPY --from=build /repo/dist/apps/api/main.js ./main.js
+COPY --from=build /repo/dist/apps/api/assets ./assets
 COPY --from=build /repo/dist/apps/web/browser ./web
 COPY apps/api/prisma ./prisma
 COPY apps/api/prisma.config.ts ./prisma.config.ts

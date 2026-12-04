@@ -5,7 +5,8 @@ import { SkipThrottle, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler
 import { LlmService } from '../llm/llm.service';
 import { PrismaModule, PrismaService } from '../prisma/prisma.service';
 import { ScrapeModule } from '../scrape/scrape.module';
-import { ShareController } from '../share/share.controller';
+import { OgImageService } from '../share/og-image.service';
+import { ShareController, ShareMetaService } from '../share/share.controller';
 import { WrapsController } from '../wraps/wraps.controller';
 import { WrapsService } from '../wraps/wraps.service';
 
@@ -36,6 +37,6 @@ class HealthController {
     ScrapeModule,
   ],
   controllers: [HealthController, WrapsController, ShareController],
-  providers: [WrapsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [WrapsService, OgImageService, ShareMetaService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
