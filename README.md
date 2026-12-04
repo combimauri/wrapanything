@@ -130,7 +130,7 @@ packages/core   compartido: SourceDigest, WrappedPlan (+ JSON Schema), prompt,
 
 ### Deploy
 
-Una sola imagen (`Dockerfile`) sirve la API y la web, como spotless en Railway. Antes de cada deploy, `npx prisma migrate deploy --config prisma.config.ts`. Para páginas que solo renderizan con JavaScript: `HEADLESS_ENABLED=true` y build con `--build-arg WITH_CHROMIUM=true`.
+Producción: https://wrapanything.combinatoria.club, en **Railway** con infraestructura como código (`.railway/railway.ts`): un servicio Docker y un Postgres administrado, con deploy automático en cada push a `main`. Una sola imagen (`Dockerfile`) sirve la API y la web en el mismo dominio, como spotless. Las claves de modelos y de GitHub (`GROQ_API_KEY`, `CF_*`, `GITHUB_TOKEN`) son opcionales y se cargan en el panel de Railway, nunca en el repo. Antes de cada deploy, `npx prisma migrate deploy --config prisma.config.ts`. Para páginas que solo renderizan con JavaScript: `HEADLESS_ENABLED=true` y build con `--build-arg WITH_CHROMIUM=true`.
 
 ---
 
@@ -140,4 +140,4 @@ Una sola imagen (`Dockerfile`) sirve la API y la web, como spotless en Railway. 
 - [ ] Más adaptadores: Strava, Spotify público, Last.fm, Mastodon/Bluesky, Steam, Duolingo, Stack Overflow.
 - [ ] Dejar que los modelos grandes emitan A2UI directo (validado con `PayloadValidator` de `@a2ui/web_core`), con el plan plano como red de seguridad.
 - [ ] Caché persistente de digests en Postgres y respeto a `robots.txt`.
-- [ ] Probar la imagen de Docker en Railway (todavía no se construyó).
+- [ ] Imagen más liviana (hoy ~970 MB).

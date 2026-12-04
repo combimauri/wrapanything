@@ -41,7 +41,9 @@ RUN apt-get update \
 ENV CHROMIUM_PATH=/usr/bin/chromium
 
 COPY --from=build /repo/dist/apps/api/package.json /repo/dist/apps/api/package-lock.json /repo/dist/runtime-extra-deps.txt ./
-RUN npm ci --omit=dev --no-audit --no-fund --ignore-scripts \
+# `npm install` (not `ci`): Nx's pruned lockfile can miss nested versions (e.g. linkedom's
+# entities@4); install keeps every pinned version from the lock and fills those gaps.
+RUN npm install --omit=dev --no-audit --no-fund --ignore-scripts \
  && npm install --no-save --no-audit --no-fund $(cat runtime-extra-deps.txt) \
  && npm cache clean --force
 

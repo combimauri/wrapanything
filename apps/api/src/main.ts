@@ -27,6 +27,18 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidUnknownValues: false }));
   app.enableShutdownHooks();
 
+  // One official address: when CANONICAL_ORIGIN is set (e.g. https://wrapanything.combinatoria.club),
+  // requests arriving on any other host (like *.up.railway.app) get a permanent redirect.
+  // The health check is exempt so the platform can probe the service on its internal host.
+  const canonical = config.get<string>('CANONICAL_ORIGIN')?.replace(/\/$/, '');
+  if (canonical) {
+    const canonicalHost = new URL(canonical).host;
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.path === '/api/health' || req.headers.host === canonicalHost) return next();
+      res.redirect(301, canonical + req.originalUrl);
+    });
+  }
+
   // Production: this same process serves the Angular build, so the whole app lives on one
   // domain (/api/* and /s/* → Nest, everything else → the SPA).
   const webDir = config.get<string>('WEB_DIST_DIR');
