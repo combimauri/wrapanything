@@ -53,9 +53,10 @@ export class LlmService {
             id: 'groq',
             baseUrl: 'https://api.groq.com/openai/v1',
             apiKey: config.get('GROQ_API_KEY'),
-            model: config.get('GROQ_MODEL') ?? 'llama-3.1-8b-instant',
-            dailyLimit: Number(config.get('GROQ_DAILY_LIMIT') ?? 1000),
-            jsonSchema: false,
+            // Open-weight (Apache 2.0) and Groq's official replacement for the retired Llama 3.1 8B.
+            model: config.get('GROQ_MODEL') ?? 'openai/gpt-oss-20b',
+            dailyLimit: Number(config.get('GROQ_DAILY_LIMIT') ?? 800),
+            jsonSchema: true,
           }
         : null,
       cloudflare:
@@ -64,8 +65,9 @@ export class LlmService {
               id: 'cloudflare',
               baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.get('CF_ACCOUNT_ID')}/ai/v1`,
               apiKey: config.get('CF_API_TOKEN'),
-              model: config.get('CF_MODEL') ?? '@cf/meta/llama-3.1-8b-instruct-fast',
-              dailyLimit: Number(config.get('CF_DAILY_LIMIT') ?? 300),
+              // Listed as JSON-mode capable; ~65 neurons per Wrapped → ~150/day in the 10k free neurons.
+              model: config.get('CF_MODEL') ?? '@cf/meta/llama-3.1-8b-instruct',
+              dailyLimit: Number(config.get('CF_DAILY_LIMIT') ?? 150),
               jsonSchema: true,
             }
           : null,
@@ -103,6 +105,8 @@ export class LlmService {
   }
 
   private async complete(p: ProviderConfig, system: string, user: string): Promise<string> {
+    // gpt-oss models reason before answering: keep it short, and leave room for it in max_tokens.
+    const reasoning = /gpt-oss/i.test(p.model);
     const res = await fetch(`${p.baseUrl}/chat/completions`, {
       method: 'POST',
       signal: AbortSignal.timeout(30_000),
@@ -113,13 +117,14 @@ export class LlmService {
       body: JSON.stringify({
         model: p.model,
         temperature: 0.8,
-        max_tokens: 1500,
+        max_tokens: reasoning ? 4000 : 1800,
+        ...(reasoning ? { reasoning_effort: 'low' } : {}),
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
         response_format: p.jsonSchema
-          ? { type: 'json_schema', json_schema: { name: 'wrapped_plan', schema: PLAN_JSON_SCHEMA } }
+          ? { type: 'json_schema', json_schema: { name: 'wrapped_plan', schema: PLAN_JSON_SCHEMA, strict: false } }
           : { type: 'json_object' },
       }),
     });
